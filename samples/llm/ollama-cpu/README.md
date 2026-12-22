@@ -71,9 +71,9 @@ Raise `memory` if you raise `contextLength` a lot or the pod is OOMKilled.
 Apply the type, the Resource, and its development binding:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/ollama-cpu/type.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/ollama-cpu/resource.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/ollama-cpu/binding-development.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/llm/ollama-cpu/type.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/llm/ollama-cpu/resource.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/llm/ollama-cpu/binding-development.yaml
 ```
 
 ## 2. Promote to the development environment

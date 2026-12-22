@@ -41,7 +41,7 @@ https://github.com/openriti-platform/sample-workloads/tree/main/service-go-readi
 The following command will create the relevant resources in OpenRiti. It will also trigger a workflow by creating a workflow resource.
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
 ```
 
 > [!NOTE]
@@ -196,5 +196,5 @@ If the application is not accessible:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
 ```

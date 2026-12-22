@@ -62,7 +62,7 @@ The OpenRiti controller manager uses these resources and generates the Kubernete
 Apply the sample:
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-http-service/http-service-component.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/release-v1.4.0-m.4/samples/component-types/component-http-service/http-service-component.yaml
 ```
 
 ## Check the ReleaseBinding status
@@ -99,7 +99,7 @@ Hello, Alice!
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-http-service/http-service-component.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/release-v1.4.0-m.4/samples/component-types/component-http-service/http-service-component.yaml
 ```
 
 ## Troubleshooting

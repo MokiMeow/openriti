@@ -18,7 +18,7 @@ Features:
 The following command will create the relevant resources in OpenRiti:
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
 ```
 
 > [!NOTE]
@@ -128,5 +128,5 @@ You can also override the schedule for specific environments by modifying the `R
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
 ```

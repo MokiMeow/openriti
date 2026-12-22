@@ -18,7 +18,7 @@ The service is deployed from the pre-built image:
 The following command will create the relevant resources in OpenRiti:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
 ```
 
 > [!NOTE]
@@ -77,5 +77,5 @@ If you cannot access the service:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
 ```

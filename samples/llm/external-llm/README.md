@@ -64,9 +64,9 @@ kubectl exec -n openbao openbao-0 -- sh -c '
 Apply the type, the Resource, and its development binding:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/external-llm/type.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/external-llm/resource.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/external-llm/binding-development.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/llm/external-llm/type.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/llm/external-llm/resource.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/llm/external-llm/binding-development.yaml
 ```
 
 ## 3. Promote to the development environment

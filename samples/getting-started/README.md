@@ -7,7 +7,7 @@ Default resources for OpenRiti. Apply these after installing the control plane t
 Apply all resources with a single command:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/getting-started/all.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/getting-started/all.yaml
 ```
 
 Or if you have cloned the repository:

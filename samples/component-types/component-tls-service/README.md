@@ -42,7 +42,7 @@ The OpenRiti controller manager renders the templates into a `Deployment`, `Serv
 ## Deploy the sample
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-tls-service/tls-service-component.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/release-v1.4.0-m.4/samples/component-types/component-tls-service/tls-service-component.yaml
 ```
 
 ## Check the ReleaseBinding status
@@ -130,7 +130,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
 ## Cleanup
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-tls-service/tls-service-component.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/release-v1.4.0-m.4/samples/component-types/component-tls-service/tls-service-component.yaml
 ```
 
 ## Troubleshooting

@@ -12,7 +12,7 @@ https://github.com/openriti-platform/sample-workloads/tree/main/webapp-react-ngi
 The following command will create the relevant resources in OpenRiti:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/web-apps/react-starter/react-web-app.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-source/web-apps/react-starter/react-web-app.yaml
 ```
 
 > [!NOTE]
@@ -134,5 +134,5 @@ If the application is not accessible:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/web-apps/react-starter/react-web-app.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/release-v1.4.0-m.4/samples/from-source/web-apps/react-starter/react-web-app.yaml
 ```
