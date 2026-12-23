@@ -9,7 +9,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -40,13 +39,19 @@ func assertAutoBuild() {
 		component:    componentAutoBuild,
 		componentTyp: "deployment/service",
 		workflow:     "dockerfile-builder",
-		repoName:     sampleWorkloadsRepo,
-		appPath:      "/service-go-greeter",
-		dockerfile:   "/service-go-greeter/Dockerfile",
-		endpoint:     "greeter-api",
-		assertReach:  true,
+		// Autobuild matches Components in every namespace by repository URL, so a
+		// repository of its own keeps this run apart from Components that an
+		// earlier run left behind with E2E_KEEP_RESOURCES=true.
+		repoName:    "autobuild-" + buildRunID,
+		appPath:     "/service-go-greeter",
+		dockerfile:  "/service-go-greeter/Dockerfile",
+		endpoint:    "greeter-api",
+		assertReach: true,
 	}
 	gitURL := framework.GiteaRepoCloneURL(giteaNamespace, spec.repoName)
+
+	By("mirroring sample-workloads into a repository for this run")
+	Expect(framework.MigrateRepo(wpCtx(), giteaNamespace, spec.repoName, upstreamSampleWorkloads)).To(Succeed())
 
 	By("ensuring the GitHub webhook secret exists")
 	secret := ensureWebhookSecret()
@@ -57,11 +62,21 @@ func assertAutoBuild() {
 	Expect(err).NotTo(HaveOccurred(), "failed to apply component: %s", output)
 
 	By("pushing a commit under the component's appPath")
-	changedFile := strings.TrimPrefix(spec.appPath, "/") + "/.autobuild-trigger"
+	appDir := strings.TrimPrefix(spec.appPath, "/")
+	changedFile := appDir + "/.autobuild-trigger"
 	Expect(framework.PushFile(wpCtx(), giteaNamespace, spec.repoName, "main",
 		changedFile, []byte(buildRunID), "e2e: trigger autobuild")).To(Succeed())
 	commit, err := framework.BranchHeadCommit(wpCtx(), giteaNamespace, spec.repoName, "main")
 	Expect(err).NotTo(HaveOccurred())
+
+	// Moves the branch head past the pushed commit, so a build that ignores the
+	// requested commit and takes the head is caught below.
+	By("pushing a later commit that the push event does not mention")
+	Expect(framework.PushFile(wpCtx(), giteaNamespace, spec.repoName, "main",
+		appDir+"/.autobuild-later", []byte(buildRunID), "e2e: move the branch head")).To(Succeed())
+	head, err := framework.BranchHeadCommit(wpCtx(), giteaNamespace, spec.repoName, "main")
+	Expect(err).NotTo(HaveOccurred())
+	Expect(head).NotTo(Equal(commit), "the later commit did not move the branch head")
 
 	By("rejecting a push event with an invalid signature")
 	push := githubPushEvent(gitURL, "main", commit, changedFile)
@@ -92,7 +107,7 @@ func assertAutoBuild() {
 			"unexpected build for push: %s", string(ignored))
 	}
 
-	By("the only WorkflowRun builds the pushed commit")
+	By("the only WorkflowRun requests the pushed commit")
 	runs := workflowRunNames(Default, spec.component)
 	Expect(runs).To(HaveLen(1))
 	Eventually(func(g Gomega) {
@@ -101,27 +116,51 @@ func assertAutoBuild() {
 	}, time.Minute, 2*time.Second).Should(Succeed())
 
 	assertDeployableBuildRun(spec, runs[0])
+
+	// The build records the commit it checked out, not the one it was asked for.
+	By("the deployed Workload was built from the pushed commit")
+	Eventually(func(g Gomega) {
+		built, err := framework.Kubectl(kubeContext, "get", "workload", "-n", cpNs, "-o",
+			fmt.Sprintf(`jsonpath={.items[?(@.spec.owner.componentName==%q)].spec.source.commit}`, spec.component))
+		g.Expect(err).NotTo(HaveOccurred())
+		g.Expect(built).To(Equal(commit))
+	}, time.Minute, 2*time.Second).Should(Succeed())
 }
 
 // ensureWebhookSecret returns the GitHub webhook secret the API validates
-// against. An existing secret is reused, because the name is fixed and the
-// cluster may already be configured; otherwise one is created for this spec.
+// against. The Secret has a fixed name and the cluster may already be configured,
+// so an existing GitHub key is reused, and a Secret that only holds other
+// providers' keys gets a GitHub key for this spec. Cleanup removes only what was
+// added here.
 func ensureWebhookSecret() string {
-	encoded, err := framework.Kubectl(kubeContext, "get", "secret", webhookSecretName,
-		"-n", controlPlaneNs, "--ignore-not-found",
-		"-o", fmt.Sprintf("jsonpath={.data.%s}", webhookSecretKey))
+	output, err := framework.Kubectl(kubeContext, "get", "secret", webhookSecretName,
+		"-n", controlPlaneNs, "--ignore-not-found", "-o", "json")
 	Expect(err).NotTo(HaveOccurred(), "failed to look up the webhook secret")
-	if encoded = strings.TrimSpace(encoded); encoded != "" {
-		value, err := base64.StdEncoding.DecodeString(encoded)
-		Expect(err).NotTo(HaveOccurred(), "failed to decode the webhook secret")
-		return string(value)
+	exists := output != ""
+	if exists {
+		var existing corev1.Secret
+		Expect(json.Unmarshal([]byte(output), &existing)).To(Succeed(), "failed to decode the webhook secret")
+		if value := existing.Data[webhookSecretKey]; len(value) > 0 {
+			return string(value)
+		}
 	}
 
 	random := make([]byte, 32)
 	_, err = rand.Read(random)
 	Expect(err).NotTo(HaveOccurred())
 	value := hex.EncodeToString(random)
-	output, err := framework.KubectlApplyLiteral(kubeContext, mustYAMLDocs(&corev1.Secret{
+
+	if exists {
+		DeferCleanup(func() {
+			output, err := patchWebhookSecret(fmt.Sprintf(`{"data":{%q:null}}`, webhookSecretKey))
+			Expect(err).NotTo(HaveOccurred(), "failed to remove the added webhook secret key: %s", output)
+		})
+		output, err = patchWebhookSecret(fmt.Sprintf(`{"stringData":{%q:%q}}`, webhookSecretKey, value))
+		Expect(err).NotTo(HaveOccurred(), "failed to add the GitHub key to the webhook secret: %s", output)
+		return value
+	}
+
+	output, err = framework.KubectlApplyLiteral(kubeContext, mustYAMLDocs(&corev1.Secret{
 		TypeMeta:   metav1.TypeMeta{APIVersion: kubernetesAPIVerV1, Kind: "Secret"},
 		ObjectMeta: metav1.ObjectMeta{Name: webhookSecretName, Namespace: controlPlaneNs},
 		StringData: map[string]string{webhookSecretKey: value},
@@ -132,6 +171,11 @@ func ensureWebhookSecret() string {
 			"-n", controlPlaneNs, "--ignore-not-found")
 	})
 	return value
+}
+
+func patchWebhookSecret(patch string) (string, error) {
+	return framework.Kubectl(kubeContext, "patch", "secret", webhookSecretName,
+		"-n", controlPlaneNs, "--type=merge", "-p", patch)
 }
 
 // githubPushEvent returns the parts of a GitHub push payload that autobuild reads.
