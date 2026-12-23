@@ -90,6 +90,49 @@ def test_list_returns_aliased_envelope(app):
     assert call["environment_uid"] == "env-uid"
 
 
+def test_list_rejects_start_after_end_with_400(app):
+    backend = MagicMock()
+    backend.list_rca_reports = AsyncMock()
+    resolve = AsyncMock(return_value=SCOPE)
+    query = {
+        **LIST_QUERY,
+        "startTime": "2026-06-30T00:00:00Z",
+        "endTime": "2026-06-01T00:00:00Z",
+    }
+
+    with (
+        patch("src.api.report_routes.resolve_project_scope", resolve),
+        patch("src.api.report_routes.get_report_backend", return_value=backend),
+    ):
+        resp = TestClient(app).get(BASE, params=query)
+
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "startTime must be before endTime"
+    resolve.assert_not_awaited()
+    backend.list_rca_reports.assert_not_awaited()
+
+
+def test_list_rejects_mixed_aware_and_naive_bounds_with_400(app):
+    backend = MagicMock()
+    backend.list_rca_reports = AsyncMock()
+    query = {**LIST_QUERY, "endTime": "2026-06-30T00:00:00"}
+
+    with (
+        patch("src.api.report_routes.resolve_project_scope", AsyncMock(return_value=SCOPE)),
+        patch("src.api.report_routes.get_report_backend", return_value=backend),
+    ):
+        resp = TestClient(app).get(BASE, params=query)
+
+    assert resp.status_code == 400
+    backend.list_rca_reports.assert_not_awaited()
+
+
+def test_list_rejects_unparseable_time_with_400(app):
+    with patch("src.api.report_routes.resolve_project_scope", AsyncMock(return_value=SCOPE)):
+        resp = TestClient(app).get(BASE, params={**LIST_QUERY, "startTime": "not-a-date"})
+    assert resp.status_code == 400
+
+
 def _report_doc(**overrides):
     doc = {
         "alertId": "a1",
