@@ -9,18 +9,19 @@ import (
 	"testing"
 )
 
-// TestDataPlaneChart_PlaceholderHostnames checks that the placeholder-domain
-// guard applies only to listeners the chart renders. An agent-only install
+// TestDataPlaneChart_GatewayValidation checks that the hostname and listener
+// port guards apply only to listeners the chart renders. An agent-only install
 // turns the gateway off and has no hostname to set (#5974).
-func TestDataPlaneChart_PlaceholderHostnames(t *testing.T) {
+func TestDataPlaneChart_GatewayValidation(t *testing.T) {
 	helm, err := exec.LookPath("helm")
 	if err != nil {
-		t.Skip("helm is not installed; skipping the data plane hostname checks")
+		t.Skip("helm is not installed; skipping the data plane gateway checks")
 	}
 
 	const (
 		tlsError         = "gateway.tls.hostname contains placeholder domain"
 		passthroughError = "gateway.tlsPassthrough.hostname contains placeholder domain"
+		portError        = "must be unique across all enabled listeners"
 	)
 	passthrough := []string{
 		"gateway.tlsPassthrough.enabled=true",
@@ -44,6 +45,15 @@ func TestDataPlaneChart_PlaceholderHostnames(t *testing.T) {
 		{
 			name:   "passthrough placeholder with the gateway off",
 			values: append([]string{"gateway.enabled=false"}, passthrough...),
+		},
+		{
+			name:    "duplicate listener ports",
+			values:  []string{"gateway.tls.hostname=example.com", "gateway.httpPort=8443", "gateway.httpsPort=8443"},
+			wantErr: portError,
+		},
+		{
+			name:   "duplicate listener ports with the gateway off",
+			values: []string{"gateway.enabled=false", "gateway.httpPort=8443", "gateway.httpsPort=8443"},
 		},
 	}
 

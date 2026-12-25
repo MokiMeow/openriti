@@ -213,7 +213,7 @@ Validate that placeholder .invalid hostnames have been replaced with real domain
 {{- if .Values.gateway.tlsPassthrough.enabled -}}
   {{- $ports = append $ports (int .Values.gateway.tlsPassthrough.port) -}}
 {{- end -}}
-{{- if ne (len $ports) (len (uniq $ports)) -}}
+{{- if and .Values.gateway.enabled (ne (len $ports) (len (uniq $ports))) -}}
   {{- fail "gateway listener ports (httpPort, httpsPort, tlsPassthrough.port) must be unique across all enabled listeners." -}}
 {{- end -}}
 {{- if and .Values.gateway.enabled .Values.gateway.tls.enabled -}}
