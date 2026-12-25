@@ -89,6 +89,12 @@ func TestPrintDeletionResult(t *testing.T) {
 			maxWait: deletionCheckTimeout,
 		},
 		{
+			name:    "a read that predates the deletion, then one that hangs",
+			reads:   []readBack{{metadata: gen.ObjectMeta{Name: "dp"}}, {hangs: true}},
+			want:    "DataPlane 'dp' deletion requested; could not check whether it is gone: context deadline exceeded\n",
+			maxWait: deletionCheckTimeout,
+		},
+		{
 			name:    "the first read hangs",
 			reads:   []readBack{{hangs: true}},
 			want:    "DataPlane 'dp' deletion requested; could not check whether it is gone: context deadline exceeded\n",

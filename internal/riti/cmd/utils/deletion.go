@@ -16,6 +16,8 @@ import (
 const (
 	// deletionCheckTimeout is how long a delete command waits for the object to go away,
 	// including the time its reads take.
+	// A token refresh before a read is not cut off: it can return a new refresh token, and
+	// losing that would log the user out.
 	// A plane with nothing blocking it takes a little over a second to finalize.
 	deletionCheckTimeout  = 3 * time.Second
 	deletionCheckInterval = 250 * time.Millisecond
@@ -47,7 +49,9 @@ func PrintDeletionResult(ctx context.Context, kind, name string, get DeletionRea
 				fmt.Printf("%s '%s' deletion requested; waiting: %s\n", kind, name, reason)
 				return
 			}
-		case ctx.Err() == nil || last == nil:
+		case ctx.Err() == nil || last == nil || last.DeletionTimestamp == nil:
+			// When the time runs out during a read, only an earlier one that saw the deletion
+			// under way says enough to go on.
 			fmt.Printf("%s '%s' deletion requested; could not check whether it is gone: %v\n", kind, name, err)
 			return
 		}
