@@ -87,9 +87,29 @@ func (s *OneOfFieldStrategy) renderValue(b *YAMLBuilder, ctx *FieldContext, opts
 	opts = append(opts, WithLineComment(ctx.BuildFieldComment()))
 	value := valueOrExample(ctx.Value, ctx.Schema)
 	if len(ctx.Schema.Properties) > 0 && !isAccepted(value, ctx.Schema) {
-		value = generateExampleValueForOneOf(ctx.Schema)
+		value = generateExampleValueForOption(ctx.Schema)
 	}
-	b.addValueField(ctx.Name, value, ctx.DetermineRenderMode() == RenderCommented, opts...)
+	valueNode := b.addValueField(ctx.Name, value, ctx.DetermineRenderMode() == RenderCommented, opts...)
+	if object, ok := value.(map[string]any); ok && len(object) > 0 {
+		s.addOtherFields(&YAMLBuilder{current: valueNode, commentedNodes: b.commentedNodes}, ctx, object)
+	}
+}
+
+// addOtherFields adds the fields of an object that no option names and its value leaves
+// out, as comments. As elsewhere, those without a default are only listed on request.
+func (s *OneOfFieldStrategy) addOtherFields(b *YAMLBuilder, ctx *FieldContext, object map[string]any) {
+	for _, name := range sortedPropertyNames(ctx.Schema.Properties) {
+		prop := ctx.Schema.Properties[name]
+		_, isWritten := object[name]
+		isNamed := slices.ContainsFunc(ctx.Schema.OneOf, func(option extv1.JSONSchemaProps) bool {
+			_, ok := option.Properties[name]
+			return ok || slices.Contains(option.Required, name)
+		})
+		if isWritten || isNamed || (prop.Default == nil && !ctx.Renderer.includeAllFields) {
+			continue
+		}
+		b.addValueField(name, generateExampleValueForOption(&prop), true, WithLineComment(ctx.Renderer.buildFieldComment(&prop)))
+	}
 }
 
 // withoutCommentedFields returns what is left of the value of an object when the object
@@ -135,8 +155,9 @@ func valueOrExample(value any, schema *extv1.JSONSchemaProps) any {
 }
 
 // addValueField adds a field whose value may be an object or array, not only a scalar.
-func (b *YAMLBuilder) addValueField(key string, value any, commented bool, opts ...FieldOption) {
-	keyNode := &yaml.Node{Kind: yaml.ScalarNode, Value: key}
+// It returns the node of the value.
+func (b *YAMLBuilder) addValueField(key string, value any, commented bool, opts ...FieldOption) *yaml.Node {
+	keyNode := newStringNode(key)
 	valueNode := newValueNode(value)
 	for _, opt := range opts {
 		opt(keyNode, valueNode)
@@ -145,6 +166,7 @@ func (b *YAMLBuilder) addValueField(key string, value any, commented bool, opts 
 		b.commentedNodes[keyNode] = true
 	}
 	b.current.Content = append(b.current.Content, keyNode, valueNode)
+	return valueNode
 }
 
 // newValueNode converts a decoded JSON value to a YAML node.
@@ -248,7 +270,7 @@ func describeShape(schema *extv1.JSONSchemaProps) string {
 func generateExampleValueForOption(option *extv1.JSONSchemaProps) any {
 	for _, raw := range append(defaultOf(option), option.Enum...) {
 		var value any
-		if err := json.Unmarshal(raw.Raw, &value); err == nil && (len(option.OneOf) == 0 || isAccepted(value, option)) {
+		if err := utiljson.Unmarshal(raw.Raw, &value); err == nil && (len(option.OneOf) == 0 || isAccepted(value, option)) {
 			return value
 		}
 	}
@@ -305,7 +327,7 @@ func generateExampleValueForOneOf(schema *extv1.JSONSchemaProps) any {
 		}
 		for _, raw := range option.Enum {
 			var value any
-			if err := json.Unmarshal(raw.Raw, &value); err == nil && isAccepted(value, schema) {
+			if err := utiljson.Unmarshal(raw.Raw, &value); err == nil && isAccepted(value, schema) {
 				return value
 			}
 		}

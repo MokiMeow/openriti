@@ -239,7 +239,10 @@ func TestFieldDescriptionWithLineBreaks(t *testing.T) {
 
 // TestRenderParameters_OneOf checks parameters whose schema has its options at the top.
 func TestRenderParameters_OneOf(t *testing.T) {
-	tests := map[string]struct{ schema, want string }{
+	tests := map[string]struct {
+		schema, want string
+		allFields    bool
+	}{
 		"fields in the options": {
 			schema: `{type: object, oneOf: [{title: A, type: object, required: [a], properties: {a: {type: string}}}, {title: B, type: object, required: [b], properties: {b: {type: string}}}]}`,
 			want:   "parameters: # one of: A {a}, B {b}\n  a: example\n",
@@ -287,6 +290,39 @@ func TestRenderParameters_OneOf(t *testing.T) {
 			schema: `{type: object, properties: {a: {type: object, default: {}, properties: {x: {type: string, default: y}}}, b: {type: string}}, oneOf: [{required: [a]}, {required: [b]}]}`,
 			want:   "parameters: # one of: {a}, {b}\n  # a:\n    # x: y\n",
 		},
+		"default at the top": {
+			schema: `{type: object, default: {a: custom}, properties: {a: {type: string}, b: {type: string}, extra: {type: object, properties: {x: {type: string}}}}, oneOf: [{required: [a]}, {required: [b]}]}`,
+			want:   "parameters: # one of: {a}, {b}\n  a: custom\n",
+		},
+		"optional field beside the options": {
+			schema:    `{type: object, properties: {a: {type: string}, b: {type: string}, notes: {type: string, description: Free text}}, oneOf: [{required: [a]}, {required: [b]}]}`,
+			allFields: true,
+			want:      "parameters: # one of: {a}, {b}\n  a: example\n  # notes: example # Free text\n",
+		},
+		"optional field beside the options, not asked for": {
+			schema: `{type: object, properties: {a: {type: string}, b: {type: string}, notes: {type: string}}, oneOf: [{required: [a]}, {required: [b]}]}`,
+			want:   "parameters: # one of: {a}, {b}\n  a: example\n",
+		},
+		"default beside the options": {
+			schema: `{type: object, properties: {a: {type: string}, b: {type: string}, size: {type: integer, default: 3}}, oneOf: [{required: [a]}, {required: [b]}]}`,
+			want:   "parameters: # one of: {a}, {b}\n  a: example\n  # size: 3\n",
+		},
+		"field name that needs quotes": {
+			schema: `{type: object, required: ["a: b"], properties: {"a: b": {oneOf: [{type: integer}, {type: string}]}}}`,
+			want:   "parameters:\n  \"a: b\": 0 # one of: integer, string\n",
+		},
+		"large number as a default": {
+			schema: `{type: object, required: [count], properties: {count: {oneOf: [{type: integer, default: 9007199254740993}, {type: string}]}}}`,
+			want:   "parameters:\n  count: 9007199254740993 # one of: integer, string\n",
+		},
+		"large number as an allowed value": {
+			schema: `{type: object, required: [count], properties: {count: {type: integer, oneOf: [{enum: [1, 9007199254740993]}, {enum: [1]}]}}}`,
+			want:   "parameters:\n  count: 9007199254740993 # one of: 1 or 9007199254740993, 1\n",
+		},
+		"spaces in an allowed value": {
+			schema: `{type: object, required: [c], properties: {c: {oneOf: [{type: string, enum: ["a  b"]}, {type: integer}]}}}`,
+			want:   "parameters:\n  c: a  b # one of: \"a  b\", integer\n",
+		},
 		"no parameters": {schema: `{type: object}`, want: ""},
 	}
 	for name, tt := range tests {
@@ -304,7 +340,7 @@ func TestRenderParameters_OneOf(t *testing.T) {
 				t.Fatal(err)
 			}
 			b := NewYAMLBuilder()
-			NewFieldRenderer(true, false, false).RenderParameters(b, jsonSchema, defaults)
+			NewFieldRenderer(true, tt.allFields, false).RenderParameters(b, jsonSchema, defaults)
 			out, err := b.Encode()
 			if err != nil {
 				t.Fatal(err)

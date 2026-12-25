@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 )
@@ -645,9 +646,16 @@ func WithHeadComment(comment string) FieldOption {
 }
 
 // WithLineComment adds an inline comment after the value. Line breaks in it, such as in a
-// field description, become spaces, as they would end the comment.
+// field description, become spaces, as they would end the comment. Other spaces stay, as
+// they may be part of an allowed value.
 func WithLineComment(comment string) FieldOption {
-	comment = strings.Join(strings.Fields(comment), " ")
+	lines := strings.FieldsFunc(comment, func(r rune) bool {
+		return unicode.IsSpace(r) && r != '\t' && !unicode.Is(unicode.Zs, r)
+	})
+	for i, line := range lines {
+		lines[i] = strings.TrimSpace(line)
+	}
+	comment = strings.TrimSpace(strings.Join(lines, " "))
 	return func(key, value *yaml.Node) {
 		if comment != "" {
 			value.LineComment = comment
