@@ -243,6 +243,7 @@ func TestRenderParameters_OneOf(t *testing.T) {
 	tests := map[string]struct {
 		schema, want string
 		allFields    bool
+		structural   bool
 	}{
 		"fields in the options": {
 			schema: `{type: object, oneOf: [{title: A, type: object, required: [a], properties: {a: {type: string}}}, {title: B, type: object, required: [b], properties: {b: {type: string}}}]}`,
@@ -309,6 +310,20 @@ func TestRenderParameters_OneOf(t *testing.T) {
 			allFields: true,
 			want:      "parameters:\n  \"a\\nb\": {} # one of: None {}, integer\n  # \"a\\nb\":\n    # notes: example\n",
 		},
+		"optional field beside an empty option, with structural comments": {
+			schema:     `{type: object, required: [a], properties: {a: {properties: {notes: {type: string}}, oneOf: [{title: None, type: object, default: {}}, {type: integer}]}}}`,
+			allFields:  true,
+			structural: true,
+			want:       "parameters:\n\n  # Empty object, or customize:\n  a: {} # one of: None {}, integer\n  # a:\n    # notes: example\n",
+		},
+		"default that matches another option": {
+			schema: `{type: object, required: [id], properties: {id: {type: string}, a: {type: string, default: x}, b: {type: string}}, oneOf: [{required: [b]}, {required: [a]}]}`,
+			want:   "parameters: # one of: {b}, {a}\n  a: x\n  id: example\n",
+		},
+		"default inside an option": {
+			schema: `{type: object, oneOf: [{required: [v], properties: {v: {type: object, default: {}, properties: {a: {type: string, default: x}}, oneOf: [{required: [a]}]}}}]}`,
+			want:   "parameters: # one of: {v: {a}}\n  v:\n    a: x\n",
+		},
 		"default beside the options": {
 			schema: `{type: object, properties: {a: {type: string}, b: {type: string}, size: {type: integer, default: 3}}, oneOf: [{required: [a]}, {required: [b]}]}`,
 			want:   "parameters: # one of: {a}, {b}\n  a: example\n  # size: 3\n",
@@ -346,7 +361,7 @@ func TestRenderParameters_OneOf(t *testing.T) {
 				t.Fatal(err)
 			}
 			b := NewYAMLBuilder()
-			NewFieldRenderer(true, tt.allFields, false).RenderParameters(b, jsonSchema, defaults)
+			NewFieldRenderer(true, tt.allFields, tt.structural).RenderParameters(b, jsonSchema, defaults)
 			out, err := b.Encode()
 			if err != nil {
 				t.Fatal(err)

@@ -103,7 +103,10 @@ func (s *OneOfFieldStrategy) renderValue(b *YAMLBuilder, ctx *FieldContext, opts
 	case len(object) > 0 || commented:
 		valueNode.Content = append(valueNode.Content, others.Content...)
 	default:
-		// With only comments in it the field would be null, so keep "field: {}" and list them below.
+		// With only comments in it the field would be null, so keep "field: {}" and list them
+		// below, as the object strategy does.
+		key := b.current.Content[len(b.current.Content)-2]
+		key.HeadComment = NewObjectFieldStrategy(ctx.Renderer).buildEmptyObjectComment(key.HeadComment)
 		b.addValueField(ctx.Name, object, true).Content = others.Content
 	}
 }
@@ -372,7 +375,9 @@ func generateExampleValueForOneOf(schema *extv1.JSONSchemaProps) any {
 	return first
 }
 
-// isAccepted checks a value against its schema the way the API server does.
+// isAccepted checks a value against its schema the way the API server does. The value must
+// be valid as it is, as defaults inside an option are never applied, and also with the
+// defaults of the fields it leaves out, which can make it match another option.
 func isAccepted(value any, schema *extv1.JSONSchemaProps) bool {
 	data, err := utiljson.Marshal(map[string]any{"value": value})
 	if err != nil {
@@ -382,10 +387,18 @@ func isAccepted(value any, schema *extv1.JSONSchemaProps) bool {
 	if err := utiljson.Unmarshal(data, &object); err != nil {
 		return false
 	}
-	return openritischema.ValidateWithJSONSchema(object, &extv1.JSONSchemaProps{
+	wrapper := &extv1.JSONSchemaProps{
 		Type:       typeObject,
 		Properties: map[string]extv1.JSONSchemaProps{"value": *schema},
-	}) == nil
+	}
+	if openritischema.ValidateWithJSONSchema(object, wrapper) != nil {
+		return false
+	}
+	structural, err := schemaToStructural(wrapper)
+	if err != nil {
+		return true
+	}
+	return openritischema.ValidateWithJSONSchema(openritischema.ApplyDefaults(object, structural), wrapper) == nil
 }
 
 // defaultOf returns the default of a schema as a list of at most one value.
