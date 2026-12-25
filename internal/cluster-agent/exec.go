@@ -82,6 +82,9 @@ func (r *stdinPipeReader) Read(p []byte) (int, error) {
 	}
 	n := copy(p, r.buf)
 	r.buf = r.buf[n:]
+	if len(r.buf) == 0 {
+		r.buf = nil // free the consumed input while the session is idle
+	}
 	return n, nil
 }
 

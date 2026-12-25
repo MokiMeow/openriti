@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -50,39 +50,49 @@ func TestStdinPipeReader_SplitsAChunkLargerThanTheReadBuffer(t *testing.T) {
 }
 
 func TestStdinPipeReader_BlockedReadWakesUp(t *testing.T) {
-	type result struct {
-		data string
-		err  error
-	}
-	read := func(r *stdinPipeReader) <-chan result {
-		done := make(chan result, 1)
-		go func() {
-			p := make([]byte, 16)
-			n, err := r.Read(p)
-			done <- result{string(p[:n]), err}
-		}()
-		return done
-	}
-	wait := func(done <-chan result) result {
-		select {
-		case res := <-done:
-			return res
-		case <-time.After(5 * time.Second):
-			t.Fatal("Read did not return")
-			return result{}
-		}
+	tests := []struct {
+		name     string
+		wake     func(r *stdinPipeReader)
+		wantData string
+		wantErr  error
+	}{
+		{name: "on write", wake: func(r *stdinPipeReader) { r.Write([]byte("hi")) }, wantData: "hi"},
+		{name: "on close", wake: func(r *stdinPipeReader) { r.Close() }, wantErr: io.EOF},
 	}
 
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r := newStdinPipeReader()
+				p := make([]byte, 16)
+				var n int
+				var err error
+				done := false
+				go func() {
+					n, err = r.Read(p)
+					done = true
+				}()
+
+				synctest.Wait()
+				require.False(t, done, "Read must block until there is data or a close")
+
+				tt.wake(r)
+				synctest.Wait()
+				require.True(t, done, "Read must wake up")
+				assert.Equal(t, tt.wantData, string(p[:n]))
+				assert.Equal(t, tt.wantErr, err)
+			})
+		})
+	}
+}
+
+func TestStdinPipeReader_IgnoresWritesAfterClose(t *testing.T) {
 	r := newStdinPipeReader()
-	done := read(r)
-	r.Write([]byte("hi"))
-	assert.Equal(t, result{data: "hi"}, wait(done))
-
-	done = read(r)
 	r.Close()
-	assert.Equal(t, result{err: io.EOF}, wait(done))
-
 	r.Write([]byte("late"))
 	r.Close()
-	assert.Equal(t, result{err: io.EOF}, wait(read(r)))
+
+	n, err := r.Read(make([]byte, 16))
+	assert.Zero(t, n)
+	assert.Equal(t, io.EOF, err)
 }
