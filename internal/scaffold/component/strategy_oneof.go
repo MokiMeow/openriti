@@ -89,9 +89,22 @@ func (s *OneOfFieldStrategy) renderValue(b *YAMLBuilder, ctx *FieldContext, opts
 	if len(ctx.Schema.Properties) > 0 && !isAccepted(value, ctx.Schema) {
 		value = generateExampleValueForOption(ctx.Schema)
 	}
-	valueNode := b.addValueField(ctx.Name, value, ctx.DetermineRenderMode() == RenderCommented, opts...)
-	if object, ok := value.(map[string]any); ok && len(object) > 0 {
-		s.addOtherFields(&YAMLBuilder{current: valueNode, commentedNodes: b.commentedNodes}, ctx, object)
+	commented := ctx.DetermineRenderMode() == RenderCommented
+	valueNode := b.addValueField(ctx.Name, value, commented, opts...)
+
+	object, ok := value.(map[string]any)
+	if !ok {
+		return
+	}
+	others := &yaml.Node{Kind: yaml.MappingNode}
+	s.addOtherFields(&YAMLBuilder{current: others, commentedNodes: b.commentedNodes}, ctx, object)
+	switch {
+	case len(others.Content) == 0:
+	case len(object) > 0 || commented:
+		valueNode.Content = append(valueNode.Content, others.Content...)
+	default:
+		// With only comments in it the field would be null, so keep "field: {}" and list them below.
+		b.addValueField(ctx.Name, object, true).Content = others.Content
 	}
 }
 
@@ -204,7 +217,21 @@ func newJSONNode(value any) *yaml.Node {
 	if err := encoder.Encode(value); err != nil {
 		return &yaml.Node{Kind: yaml.ScalarNode, Value: formatDefaultValue(value)}
 	}
-	return &yaml.Node{Kind: yaml.ScalarNode, Style: yaml.DoubleQuotedStyle, Value: strings.TrimSpace(buf.String())}
+	return &yaml.Node{Kind: yaml.ScalarNode, Style: yaml.DoubleQuotedStyle, Value: escapeControls(strings.TrimSpace(buf.String()))}
+}
+
+// escapeControls escapes the control characters that JSON text may contain as they are.
+// YAML reads U+0085 as a line break and rejects the others.
+func escapeControls(text string) string {
+	var b strings.Builder
+	for _, r := range text {
+		if r >= 0x7f && r <= 0x9f {
+			fmt.Fprintf(&b, `\u%04x`, r)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // oneOfComment describes the oneOf options of a schema, or of the items or values in it.
@@ -254,7 +281,7 @@ func describeShape(schema *extv1.JSONSchemaProps) string {
 	case len(schema.Enum) > 0:
 		values := make([]string, len(schema.Enum))
 		for i, e := range schema.Enum {
-			values[i] = string(e.Raw)
+			values[i] = escapeControls(string(e.Raw))
 		}
 		return strings.Join(values, " or ")
 	case schema.Type == typeObject:

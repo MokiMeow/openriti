@@ -58,6 +58,7 @@ func TestOneOfExamplesMatchTheirSchema(t *testing.T) {
 		"string like a boolean":       `{oneOf: [{type: string, enum: ["true"]}, {type: boolean}]}`,
 		"string like a number":        `{oneOf: [{type: string, enum: ["1.10"]}, {type: number}]}`,
 		"string with line breaks":     `{oneOf: [{type: string, enum: ["a\nb"]}, {type: integer}]}`,
+		"string with controls":        `{oneOf: [{type: string, enum: ["a\N\x7fb"]}, {type: integer}]}`,
 		"empty string":                `{oneOf: [{type: string, enum: [""]}, {type: integer}]}`,
 		"string with quotes":          `{oneOf: [{type: string, enum: ["\"a\" <b>"]}, {type: integer}]}`,
 		"key that needs quotes":       `{oneOf: [{type: object, required: ["a: b"], properties: {"a: b": {type: string}}}, {type: integer}]}`,
@@ -302,6 +303,11 @@ func TestRenderParameters_OneOf(t *testing.T) {
 		"optional field beside the options, not asked for": {
 			schema: `{type: object, properties: {a: {type: string}, b: {type: string}, notes: {type: string}}, oneOf: [{required: [a]}, {required: [b]}]}`,
 			want:   "parameters: # one of: {a}, {b}\n  a: example\n",
+		},
+		"optional field beside an empty option": {
+			schema:    `{type: object, required: ["a\nb"], properties: {"a\nb": {properties: {notes: {type: string}}, oneOf: [{title: None, type: object, default: {}}, {type: integer}]}}}`,
+			allFields: true,
+			want:      "parameters:\n  \"a\\nb\": {} # one of: None {}, integer\n  # \"a\\nb\":\n    # notes: example\n",
 		},
 		"default beside the options": {
 			schema: `{type: object, properties: {a: {type: string}, b: {type: string}, size: {type: integer, default: 3}}, oneOf: [{required: [a]}, {required: [b]}]}`,
