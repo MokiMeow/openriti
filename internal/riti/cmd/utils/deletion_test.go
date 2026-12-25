@@ -4,6 +4,7 @@
 package utils
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"testing"
@@ -21,6 +22,7 @@ type readBack struct {
 	metadata   gen.ObjectMeta
 	conditions *[]gen.Condition
 	err        error
+	hangs      bool // the read does not return before its context ends
 }
 
 func TestPrintDeletionResult(t *testing.T) {
@@ -81,6 +83,25 @@ func TestPrintDeletionResult(t *testing.T) {
 			maxWait: deletionCheckTimeout,
 		},
 		{
+			name:    "a later read hangs",
+			reads:   []readBack{{metadata: terminating}, {hangs: true}},
+			want:    "DataPlane 'dp' deletion requested; cleanup is still in progress\n",
+			maxWait: deletionCheckTimeout,
+		},
+		{
+			name:    "the first read hangs",
+			reads:   []readBack{{hangs: true}},
+			want:    "DataPlane 'dp' deletion requested; could not check whether it is gone: context deadline exceeded\n",
+			maxWait: deletionCheckTimeout,
+		},
+		{
+			name: "blocked environment, reported on Ready",
+			reads: []readBack{{metadata: terminating, conditions: &[]gen.Condition{
+				{Type: "Ready", Reason: "DeletionBlocked", Message: &message},
+			}}},
+			want: "DataPlane 'dp' deletion requested; waiting: dataplane is still referenced by 2 environment(s)\n",
+		},
+		{
 			name:    "recreated under the same name",
 			reads:   []readBack{{metadata: gen.ObjectMeta{Name: "dp"}}},
 			want:    "DataPlane 'dp' deleted\n",
@@ -99,9 +120,13 @@ func TestPrintDeletionResult(t *testing.T) {
 				start := time.Now()
 				calls := 0
 				out := testutil.CaptureStdout(t, func() {
-					PrintDeletionResult("DataPlane", "dp", func() (gen.ObjectMeta, *[]gen.Condition, error) {
+					PrintDeletionResult(t.Context(), "DataPlane", "dp", func(ctx context.Context) (gen.ObjectMeta, *[]gen.Condition, error) {
 						r := tt.reads[min(calls, len(tt.reads)-1)]
 						calls++
+						if r.hangs {
+							<-ctx.Done()
+							return gen.ObjectMeta{}, nil, ctx.Err()
+						}
 						return r.metadata, r.conditions, r.err
 					})
 				})

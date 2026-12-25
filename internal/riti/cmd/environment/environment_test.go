@@ -221,7 +221,7 @@ func TestDelete_Blocked(t *testing.T) {
 	mc.EXPECT().GetEnvironment(mock.Anything, "my-org", "prod").Return(&gen.Environment{
 		Metadata: gen.ObjectMeta{Name: "prod", DeletionTimestamp: &now},
 		Status: &gen.EnvironmentStatus{Conditions: &[]gen.Condition{
-			{Type: "Finalizing", Status: "False", Reason: "DeletionBlocked", Message: &message},
+			{Type: "Ready", Status: "False", Reason: "DeletionBlocked", Message: &message},
 		}},
 	}, nil)
 

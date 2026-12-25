@@ -79,7 +79,7 @@ func (c *ClusterDataPlane) Delete(params DeleteParams) error {
 		return err
 	}
 
-	utils.PrintDeletionResult("ClusterDataPlane", params.ClusterDataPlaneName, func() (gen.ObjectMeta, *[]gen.Condition, error) {
+	utils.PrintDeletionResult(ctx, "ClusterDataPlane", params.ClusterDataPlaneName, func(ctx context.Context) (gen.ObjectMeta, *[]gen.Condition, error) {
 		result, err := c.client.GetClusterDataPlane(ctx, params.ClusterDataPlaneName)
 		if err != nil {
 			return gen.ObjectMeta{}, nil, err

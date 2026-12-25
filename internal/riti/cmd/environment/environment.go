@@ -93,7 +93,7 @@ func (e *Environment) Delete(params DeleteParams) error {
 		return err
 	}
 
-	utils.PrintDeletionResult("Environment", params.EnvironmentName, func() (gen.ObjectMeta, *[]gen.Condition, error) {
+	utils.PrintDeletionResult(ctx, "Environment", params.EnvironmentName, func(ctx context.Context) (gen.ObjectMeta, *[]gen.Condition, error) {
 		result, err := e.client.GetEnvironment(ctx, params.Namespace, params.EnvironmentName)
 		if err != nil {
 			return gen.ObjectMeta{}, nil, err

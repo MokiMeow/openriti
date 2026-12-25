@@ -93,7 +93,7 @@ func (d *DataPlane) Delete(params DeleteParams) error {
 		return err
 	}
 
-	utils.PrintDeletionResult("DataPlane", params.DataPlaneName, func() (gen.ObjectMeta, *[]gen.Condition, error) {
+	utils.PrintDeletionResult(ctx, "DataPlane", params.DataPlaneName, func(ctx context.Context) (gen.ObjectMeta, *[]gen.Condition, error) {
 		result, err := d.client.GetDataPlane(ctx, params.Namespace, params.DataPlaneName)
 		if err != nil {
 			return gen.ObjectMeta{}, nil, err
