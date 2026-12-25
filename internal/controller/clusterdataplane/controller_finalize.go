@@ -104,9 +104,14 @@ func (r *Reconciler) waitForDeletion(ctx context.Context, clusterDataPlane *open
 }
 
 // countReferencingEnvironments returns the number of environments, in any namespace, that use this clusterdataplane.
+// It reads them uncached, as the cache can miss an environment that was just created.
 func (r *Reconciler) countReferencingEnvironments(ctx context.Context, clusterDataPlane *openritiv1alpha1.ClusterDataPlane) (int, error) {
+	reader := client.Reader(r.Client)
+	if r.APIReader != nil {
+		reader = r.APIReader
+	}
 	environments := &openritiv1alpha1.EnvironmentList{}
-	if err := r.List(ctx, environments); err != nil {
+	if err := reader.List(ctx, environments); err != nil {
 		return 0, fmt.Errorf("failed to list environments: %w", err)
 	}
 
@@ -124,7 +129,7 @@ func (r *Reconciler) countReferencingEnvironments(ctx context.Context, clusterDa
 		if clusterDataPlane.Name != controller.DefaultPlaneName {
 			continue
 		}
-		plane, err := controller.GetDataPlaneFromRef(ctx, r.Client, env.Namespace, nil)
+		plane, err := controller.GetDataPlaneFromRef(ctx, reader, env.Namespace, nil)
 		if err != nil {
 			return 0, fmt.Errorf("failed to resolve the default data plane of environment %s/%s: %w", env.Namespace, env.Name, err)
 		}

@@ -14,6 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/record"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -28,6 +29,18 @@ func testReconciler() *Reconciler {
 		Scheme:   k8sClient.Scheme(),
 		Recorder: record.NewFakeRecorder(100),
 	}
+}
+
+// staleEnvironmentsClient is a client whose cache has not seen any environment yet.
+type staleEnvironmentsClient struct {
+	client.Client
+}
+
+func (c staleEnvironmentsClient) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if _, ok := list.(*openritiv1alpha1.EnvironmentList); ok {
+		return nil
+	}
+	return c.Client.List(ctx, list, opts...)
 }
 
 // newClusterDataPlane creates a ClusterDataPlane object with the required spec fields.
@@ -260,9 +273,9 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			return nn
 		}
 
-		expectBlocked := func(nn types.NamespacedName, message string) {
+		expectBlockedWith := func(r *Reconciler, nn types.NamespacedName, message string) {
 			GinkgoHelper()
-			result, err := testReconciler().Reconcile(ctx, reconcile.Request{NamespacedName: nn})
+			result, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(Equal(controller.PlaneDeletionRetryInterval))
 
@@ -274,6 +287,11 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 			Expect(cond.Reason).To(Equal(string(controller.ReasonPlaneDeletionBlocked)))
 			Expect(cond.Message).To(Equal(message))
+		}
+
+		expectBlocked := func(nn types.NamespacedName, message string) {
+			GinkgoHelper()
+			expectBlockedWith(testReconciler(), nn, message)
 		}
 
 		expectDeleted := func(nn types.NamespacedName) {
@@ -307,6 +325,18 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 
 			Expect(k8sClient.Delete(ctx, envB)).To(Succeed())
 			expectDeleted(nn)
+		})
+
+		It("should count an environment that the cache has not seen yet", func() {
+			const cdpName = "cdp-with-new-env"
+			newEnvironment(newNamespace(), "dev", &openritiv1alpha1.DataPlaneRef{
+				Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane, Name: cdpName,
+			})
+
+			r := testReconciler()
+			r.Client = staleEnvironmentsClient{Client: k8sClient}
+			r.APIReader = k8sClient
+			expectBlockedWith(r, startDeletion(cdpName), "Deletion blocked: clusterdataplane is still referenced by 1 environment(s)")
 		})
 
 		It("should count environments without a ref that fall back to the default ClusterDataPlane", func() {
